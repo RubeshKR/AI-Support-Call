@@ -1,0 +1,21 @@
+fastapi
+uvicorn
+websockets
+python-multipart
+requests
+numpy
+scipy
+# RAG
+langchain
+langchain-community
+langchain-huggingface
+langchain-chroma
+chromadb
+pypdf
+sentence-transformers
+# AI / ML
+faster-whisper
+# TTS (We will access Piper via binary or separate server, but adding wrapper if exists, otherwise handled via subprocess)
+# Tools
+python-dotenv
+pytest

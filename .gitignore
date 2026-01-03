@@ -1,0 +1,20 @@
+# Python
+__pycache__/
+*.pyc
+
+# Mac
+.DS_Store
+
+# Virtual Environment
+voice_assistant/venv/
+
+# Environment Variables
+.env
+
+# Data & Models (Large binaries)
+data/chroma_db/
+voice_assistant/models/
+voice_assistant/piper_bin/
+
+# Temp files
+voice_assistant/temp_audio/

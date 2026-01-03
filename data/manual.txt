@@ -1,0 +1,28 @@
+Product Manual: SuperGadget 3000
+
+1. Introduction
+The SuperGadget 3000 is an advanced home automation hub designed to control your smart devices with voice commands.
+
+2. Getting Started
+2.1 Power On
+To turn on the SuperGadget 3000, press and hold the power button located on the back panel for 3 seconds until the LED ring lights up blue.
+
+2.2 Connecting to Wi-Fi
+Use the "SuperConnect" mobile app to scan the QR code on the bottom of the device. Follow the in-app instructions to connect to your 2.4GHz Wi-Fi network.
+
+3. Features
+3.1 Voice Control
+Say "Hey Gadget" to wake up the device. You can ask it to play music, set alarms, or control smart lights.
+
+3.2 Privacy Mode
+Press the mute button on the top to disable the microphone. The LED ring will turn red to indicate privacy mode is active.
+
+4. troubleshooting
+4.1 Device Not Responding
+If the device is not responding, try unplugging the power adapter and plugging it back in after 10 seconds.
+
+4.2 Wi-Fi Connection Issues
+Ensure you are using a 2.4GHz network. The SuperGadget 3000 does not support 5GHz networks.
+
+4.3 Factory Reset
+To factory reset, hold the mute and power buttons simultaneously for 15 seconds. The device will reboot and settings will be erased.

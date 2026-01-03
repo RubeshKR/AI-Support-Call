@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Support Call</title>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #1a1a1a;
+            color: #ffffff;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            margin: 0;
+        }
+
+        .container {
+            text-align: center;
+            padding: 2rem;
+            background: #2d2d2d;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.3);
+            width: 300px;
+        }
+
+        h1 {
+            margin-bottom: 2rem;
+            font-weight: 300;
+        }
+
+        .status {
+            margin-bottom: 2rem;
+            font-size: 1.2rem;
+            color: #aaa;
+        }
+
+        .status.active {
+            color: #4caf50;
+        }
+
+        .circle-btn {
+            width: 80px;
+            height: 80px;
+            border-radius: 50%;
+            border: none;
+            background: #ef4444;
+            color: white;
+            font-size: 1.5rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto;
+        }
+
+        .circle-btn.call-active {
+            background: #ef4444;
+            /* Hangup color */
+            animation: pulse 2s infinite;
+        }
+
+        .circle-btn.call-inactive {
+            background: #4caf50;
+            /* Call color */
+        }
+
+        @keyframes pulse {
+            0% {
+                transform: scale(1);
+                box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7);
+            }
+
+            70% {
+                transform: scale(1.1);
+                box-shadow: 0 0 0 10px rgba(239, 68, 68, 0);
+            }
+
+            100% {
+                transform: scale(1);
+                box-shadow: 0 0 0 0 rgba(239, 68, 68, 0);
+            }
+        }
+
+        .monitor {
+            margin-top: 1rem;
+            height: 4px;
+            width: 100%;
+            background: #444;
+            border-radius: 2px;
+            overflow: hidden;
+        }
+
+        .bar {
+            height: 100%;
+            background: #4caf50;
+            width: 0%;
+            transition: width 0.1s;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <h1>Support Agent</h1>
+        <div id="status" class="status">Ready</div>
+        <button id="callBtn" class="circle-btn call-inactive">📞</button>
+        <div class="monitor">
+            <div id="volumeBar" class="bar"></div>
+        </div>
+    </div>
+
+    <script>
+        const callBtn = document.getElementById('callBtn');
+        const statusDiv = document.getElementById('status');
+        const volumeBar = document.getElementById('volumeBar');
+
+        let ws = null;
+        let audioContext = null;
+        let processor = null;
+        let microphone = null;
+        let isCalling = false;
+
+        // VAD Parameters
+        const SILENCE_THRESHOLD = 0.002; // Reduced threshold
+        const SILENCE_DURATION = 1000; // ms to trigger send
+
+        let audioBuffer = [];
+        let silenceStart = null;
+        let isSpeaking = false;
+
+        callBtn.onclick = toggleCall;
+
+        // Debug
+        const debugDiv = document.createElement('div');
+        debugDiv.style.marginTop = '10px';
+        debugDiv.style.fontSize = '0.8rem';
+        debugDiv.style.color = '#666';
+        document.querySelector('.container').appendChild(debugDiv);
+
+        async function toggleCall() {
+            if (isCalling) {
+                stopCall();
+            } else {
+                startCall();
+            }
+        }
+
+        async function startCall() {
+            try {
+                // Connect WebSocket
+                ws = new WebSocket('ws://localhost:8000/ws/audio');
+
+                ws.onopen = async () => {
+                    statusDiv.textContent = "Connected";
+                    statusDiv.classList.add('active');
+                    isCalling = true;
+                    callBtn.classList.remove('call-inactive');
+                    callBtn.classList.add('call-active');
+                    callBtn.textContent = "✖";
+
+                    if (audioContext && audioContext.state === 'suspended') {
+                        await audioContext.resume();
+                    }
+                    initAudio();
+                };
+
+                ws.onmessage = async (event) => {
+                    console.log("Received audio response");
+                    statusDiv.textContent = "Agent Speaking...";
+                    const blob = event.data;
+                    const arrayBuffer = await blob.arrayBuffer();
+                    playAudio(arrayBuffer);
+                };
+
+                ws.onclose = () => stopCall();
+                ws.onerror = (e) => console.error(e);
+
+            } catch (err) {
+                console.error(err);
+                statusDiv.textContent = "Error";
+            }
+        }
+
+        function stopCall() {
+            if (ws) ws.close();
+            if (audioContext) audioContext.close();
+            isCalling = false;
+            statusDiv.textContent = "Ready";
+            statusDiv.classList.remove('active');
+            callBtn.classList.add('call-inactive');
+            callBtn.classList.remove('call-active');
+            callBtn.textContent = "📞";
+        }
+
+        async function initAudio() {
+            audioContext = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 16000 });
+
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                statusDiv.innerHTML = '<span style="color:#ef4444">Secure Context Required</span><br><br>Access via IP (0.0.0.0) blocks microphone.<br>Please click:<br><br><a href="http://localhost:8000" style="color:#4caf50;text-decoration:underline;font-size:1.2rem;font-weight:bold;">http://localhost:8000</a>';
+                return;
+            }
+
+            const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            microphone = audioContext.createMediaStreamSource(stream);
+
+            // Worklet or ScriptProcessor (ScriptProcessor is deprecated but easier for single file MVP)
+            processor = audioContext.createScriptProcessor(4096, 1, 1);
+
+            processor.onaudioprocess = (e) => {
+                if (!isCalling) return;
+
+                const inputData = e.inputBuffer.getChannelData(0);
+                // Calculate volume (RMS)
+                let sum = 0;
+                for (let i = 0; i < inputData.length; i++) {
+                    sum += inputData[i] * inputData[i];
+                }
+                const rms = Math.sqrt(sum / inputData.length);
+                volumeBar.style.width = Math.min(100, rms * 10000) + "%"; // More sensitive visualization
+                debugDiv.textContent = `RMS: ${rms.toFixed(5)} (Thresh: ${SILENCE_THRESHOLD})`;
+
+                // VAD Logic
+                if (rms > SILENCE_THRESHOLD) {
+                    if (!isSpeaking) {
+                        console.log("Speech detected");
+                        statusDiv.textContent = "Listening...";
+                    }
+                    isSpeaking = true;
+                    silenceStart = null;
+                    // Append PCM data
+                    // We need to convert float32 to int16 for WAV or just send raw float32?
+                    // Let's keep it simple: collect raw float32, then convert to WAV blob when sending.
+                    // Actually, simpler to just push to buffer.
+                    inputData.forEach(f => audioBuffer.push(f));
+                } else {
+                    if (isSpeaking) {
+                        if (!silenceStart) silenceStart = Date.now();
+                        else if (Date.now() - silenceStart > SILENCE_DURATION) {
+                            console.log("Silence detected, sending buffer...");
+                            statusDiv.textContent = "Processing...";
+                            sendAudioBuffer();
+                            isSpeaking = false;
+                            audioBuffer = []; // Clear buffer
+                            silenceStart = null;
+                        } else {
+                            // Padding silence?
+                            inputData.forEach(f => audioBuffer.push(f));
+                        }
+                    }
+                }
+            };
+
+            microphone.connect(processor);
+            processor.connect(audioContext.destination); // Standard requirement to trigger events
+        }
+
+        function sendAudioBuffer() {
+            if (audioBuffer.length === 0) return;
+
+            // Convert to WAV Blob
+            const wavBlob = exportWAV(audioBuffer);
+            ws.send(wavBlob);
+        }
+
+        function playAudio(arrayBuffer) {
+            audioContext.decodeAudioData(arrayBuffer, (buffer) => {
+                const source = audioContext.createBufferSource();
+                source.buffer = buffer;
+                source.connect(audioContext.destination);
+                source.start(0);
+
+                source.onended = () => {
+                    statusDiv.textContent = "Listening...";
+                };
+            });
+        }
+
+        // WAV Encoding Helper
+        function exportWAV(audioData) {
+            const buffer = new ArrayBuffer(44 + audioData.length * 2);
+            const view = new DataView(buffer);
+            const sampleRate = 16000;
+
+            // RIFF chunk descriptor
+            writeString(view, 0, 'RIFF');
+            view.setUint32(4, 36 + audioData.length * 2, true);
+            writeString(view, 8, 'WAVE');
+            // fmt sub-chunk
+            writeString(view, 12, 'fmt ');
+            view.setUint32(16, 16, true);
+            view.setUint16(20, 1, true); // PCM
+            view.setUint16(22, 1, true); // Mono
+            view.setUint32(24, sampleRate, true);
+            view.setUint32(28, sampleRate * 2, true);
+            view.setUint16(32, 2, true);
+            view.setUint16(34, 16, true);
+            // data sub-chunk
+            writeString(view, 36, 'data');
+            view.setUint32(40, audioData.length * 2, true);
+
+            // Write PCM samples
+            let offset = 44;
+            for (let i = 0; i < audioData.length; i++) {
+                let s = Math.max(-1, Math.min(1, audioData[i]));
+                s = s < 0 ? s * 0x8000 : s * 0x7FFF;
+                view.setInt16(offset, s, true);
+                offset += 2;
+            }
+
+            return new Blob([view], { type: 'audio/wav' });
+        }
+
+        function writeString(view, offset, string) {
+            for (let i = 0; i < string.length; i++) {
+                view.setUint8(offset + i, string.charCodeAt(i));
+            }
+        }
+    </script>
+</body>
+
+</html>
