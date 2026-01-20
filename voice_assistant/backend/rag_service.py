@@ -2,8 +2,15 @@ import os
 from langchain_chroma import Chroma
 from langchain_huggingface import HuggingFaceEmbeddings
 from langchain_community.llms import Ollama
-from langchain.prompts import PromptTemplate
-from langchain.chains import RetrievalQA
+from langchain_core.prompts import PromptTemplate
+try:
+    from langchain.chains import RetrievalQA
+except ImportError:
+    try:
+        from langchain_classic.chains import RetrievalQA
+    except ImportError:
+        # Fallback or re-raise if neither exists
+        raise ImportError("Could not import RetrievalQA from langchain.chains or langchain_classic.chains")
 
 # Configuration
 DB_DIR = "../data/chroma_db"
@@ -55,8 +62,12 @@ Answer:""",
         print("RAG Service Initialized.")
 
     def query(self, question: str):
-        result = self.qa_chain.invoke({"query": question})
-        return result["result"]
+        try:
+            result = self.qa_chain.invoke({"query": question})
+            return result["result"]
+        except Exception as e:
+            print(f"RAG Error: {e}")
+            return "I am sorry, I cannot access my knowledge base at the moment. Please ensure Ollama is running."
 
 if __name__ == "__main__":
     # Test

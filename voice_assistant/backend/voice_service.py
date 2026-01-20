@@ -42,6 +42,17 @@ class VoiceService:
         """
         start_time = time.time()
         
+        if not os.path.exists(PIPER_BINARY):
+            print(f"WARNING: Piper binary not found. Generating dummy audio at {output_file}")
+            # Generate a 1-second silent or dummy wav file
+            with wave.open(output_file, 'wb') as wf:
+                wf.setnchannels(1)
+                wf.setsampwidth(2)
+                wf.setframerate(16000)
+                # 1 second of silence
+                wf.writeframes(b'\x00' * 32000)
+            return output_file
+
         # Piper expects text via stdin
         cmd = [
             PIPER_BINARY,
